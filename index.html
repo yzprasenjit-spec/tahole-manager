@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TAHOLE - Manager Dashboard</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; margin: 0; padding: 12px; background: #f1f5f9; }
+        .header { background: #1e293b; color: white; padding: 14px; border-radius: 10px; margin-bottom: 14px; text-align: center; }
+        .header h1 { margin: 0; font-size: 20px; }
+        .header p { margin: 4px 0 0; font-size: 13px; color: #cbd5e1; }
+        
+        .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+        .tab-btn { flex: 1; padding: 10px 6px; border: none; border-radius: 8px; background: #cbd5e1; color: #1e293b; font-weight: bold; font-size: 13px; cursor: pointer; }
+        .tab-btn.active { background: #16a34a; color: white; }
+
+        .section { display: none; }
+        .section.active { display: block; }
+
+        .card { background: white; padding: 12px; border-radius: 8px; margin-bottom: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.06); }
+        .card h3 { margin: 0 0 8px; font-size: 15px; color: #1e293b; }
+        .badge { display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: bold; }
+        .badge-paid { background: #dcfce7; color: #166534; }
+        .badge-unpaid { background: #fee2e2; color: #991b1b; }
+        .badge-present { background: #dcfce7; color: #166534; }
+        .badge-absent { background: #f1f5f9; color: #64748b; }
+        .info { font-size: 13px; color: #475569; margin: 3px 0; }
+        .map-link { color: #2563eb; text-decoration: none; font-weight: bold; font-size: 13px; }
+        .summary { display: flex; gap: 8px; margin-bottom: 12px; }
+        .summary-box { flex: 1; background: white; padding: 10px; border-radius: 8px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.06); }
+        .summary-box .num { font-size: 20px; font-weight: bold; color: #16a34a; }
+        .summary-box .label { font-size: 11px; color: #64748b; }
+        .empty { text-align: center; color: #94a3b8; font-size: 14px; padding: 20px; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>📊 TAHOLE Manager Dashboard</h1>
+        <p>রিয়েল-টাইম ফিল্ড ফলো-আপ প্যানেল</p>
+    </div>
+
+    <div class="summary">
+        <div class="summary-box">
+            <div class="num" id="totalPayments">0</div>
+            <div class="label">মোট পেমেন্ট</div>
+        </div>
+        <div class="summary-box">
+            <div class="num" id="totalPresent">0</div>
+            <div class="label">আজ উপস্থিত</div>
+        </div>
+        <div class="summary-box">
+            <div class="num" id="totalUnpaid">0</div>
+            <div class="label">আনপেইড</div>
+        </div>
+    </div>
+
+    <div class="tabs">
+        <button class="tab-btn active" onclick="showTab('payments', this)">💰 পেমেন্ট</button>
+        <button class="tab-btn" onclick="showTab('attendance', this)">📋 উপস্থিতি</button>
+        <button class="tab-btn" onclick="showTab('locations', this)">📍 লোকেশন</button>
+    </div>
+
+    <div id="payments" class="section active">
+        <div id="paymentsList"></div>
+    </div>
+
+    <div id="attendance" class="section">
+        <div id="attendanceList"></div>
+    </div>
+
+    <div id="locations" class="section">
+        <div id="locationsList"></div>
+    </div>
+
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyA6E8BU67xjBKh9IABRZqLrYDRdndAQbXY",
+            authDomain: "tahole-e4c7e.firebaseapp.com",
+            databaseURL: "https://tahole-e4c7e-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "tahole-e4c7e",
+            storageBucket: "tahole-e4c7e.firebasestorage.app",
+            messagingSenderId: "91092170043",
+            appId: "1:91092170043:web:e4274dcf2b0a937202731e"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        function showTab(tabId, btn) {
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            btn.classList.add('active');
+        }
+
+        function todayStr() {
+            const d = new Date();
+            return d.getFullYear() + "-" + (d.getMonth()+1) + "-" + d.getDate();
+        }
+
+        // ==== Payments Listen ====
+        db.ref('payments').on('value', (snapshot) => {
+            const list = document.getElementById('paymentsList');
+            list.innerHTML = '';
+            const data = snapshot.val();
+            if (!data) {
+                list.innerHTML = '<div class="empty">এখনো কোনো পেমেন্ট রেকর্ড নেই।</div>';
+                document.getElementById('totalPayments').innerText = '0';
+                document.getElementById('totalUnpaid').innerText = '0';
+                return;
+            }
+            const arr = Object.values(data).reverse();
+            let unpaidCount = 0;
+            arr.forEach(r => {
+                if (r.status === 'Unpaid') unpaidCount++;
+                const div = document.createElement('div');
+                div.className = 'card';
+                div.innerHTML = `
+                    <h3>${r.name} <span class="badge ${r.status === 'Paid' ? 'badge-paid' : 'badge-unpaid'}">${r.status}</span></h3>
+                    <div class="info">🏢 কোম্পানি: ${r.company || 'N/A'} | 💵 পরিমাণ: ₹${r.amount}</div>
+                    <div class="info">👤 এক্সিকিউটিভ: ${r.userName || r.user} (${r.user})</div>
+                    ${r.reason ? `<div class="info">📝 কারণ: ${r.reason}</div>` : ''}
+                    <div class="info">🕒 ${r.date}</div>
+                `;
+                list.appendChild(div);
+            });
+            document.getElementById('totalPayments').innerText = arr.length;
+            document.getElementById('totalUnpaid').innerText = unpaidCount;
+        });
+
+        // ==== Attendance Listen ====
+        db.ref('attendance').on('value', (snapshot) => {
+            const list = document.getElementById('attendanceList');
+            list.innerHTML = '';
+            const data = snapshot.val();
+            if (!data) {
+                list.innerHTML = '<div class="empty">এখনো কোনো উপস্থিতি রেকর্ড নেই।</div>';
+                document.getElementById('totalPresent').innerText = '0';
+                return;
+            }
+            const today = todayStr();
+            let presentToday = 0;
+            const users = Object.keys(data).sort();
+            users.forEach(userId => {
+                const dates = data[userId];
+                const todayData = dates[today];
+                const isPresent = !!todayData;
+                if (isPresent) presentToday++;
+                const lastDate = Object.keys(dates).sort().pop();
+                const lastData = dates[lastDate];
+                const div = document.createElement('div');
+                div.className = 'card';
+                div.innerHTML = `
+                    <h3>${lastData?.name || userId} <span class="badge ${isPresent ? 'badge-present' : 'badge-absent'}">${isPresent ? 'আজ উপস্থিত' : 'আজ অনুপস্থিত'}</span></h3>
+                    <div class="info">🆔 ${userId}</div>
+                    <div class="info">📅 সর্বশেষ উপস্থিতি: ${lastDate} (${lastData?.time || ''})</div>
+                `;
+                list.appendChild(div);
+            });
+            document.getElementById('totalPresent').innerText = presentToday;
+        });
+
+        // ==== Locations Listen ====
+        db.ref('locations').on('value', (snapshot) => {
+            const list = document.getElementById('locationsList');
+            list.innerHTML = '';
+            const data = snapshot.val();
+            if (!data) {
+                list.innerHTML = '<div class="empty">এখনো কোনো লোকেশন রেকর্ড নেই।</div>';
+                return;
+            }
+            const arr = Object.values(data).reverse();
+            arr.forEach(l => {
+                const div = document.createElement('div');
+                div.className = 'card';
+                div.innerHTML = `
+                    <h3>📍 ${l.userName || l.user} (${l.user})</h3>
+                    <div class="info">অক্ষাংশ/দ্রাঘিমাংশ: ${l.lat}, ${l.lon}</div>
+                    <div class="info">🕒 ${l.time}</div>
+                    <a class="map-link" href="https://www.google.com/maps?q=${l.lat},${l.lon}" target="_blank">🗺️ Google Maps-এ দেখুন</a>
+                `;
+                list.appendChild(div);
+            });
+        });
+    </script>
+</body>
+</html>
