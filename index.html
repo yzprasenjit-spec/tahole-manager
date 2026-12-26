@@ -10,7 +10,17 @@
         .header { background: #1e293b; color: white; padding: 14px; border-radius: 10px; margin-bottom: 14px; text-align: center; }
         .header h1 { margin: 0; font-size: 20px; }
         .header p { margin: 4px 0 0; font-size: 13px; color: #cbd5e1; }
-        
+
+        #loginBox { max-width: 360px; margin: 60px auto; background: white; padding: 24px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.12); }
+        #loginBox h2 { text-align: center; color: #1e293b; margin-top: 0; }
+        #loginBox input { width: 100%; padding: 10px; margin-bottom: 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; }
+        #loginBox button { width: 100%; padding: 11px; background: #16a34a; color: white; border: none; border-radius: 6px; font-size: 15px; font-weight: bold; cursor: pointer; }
+        #loginMsg { text-align: center; color: #dc2626; font-size: 13px; font-weight: bold; margin-top: 8px; }
+
+        #dashboard { display: none; }
+        .topbar { display: flex; justify-content: space-between; align-items: center; background: #1e293b; color: white; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; }
+        .topbar button { background: #ef4444; color: white; border: none; padding: 6px 10px; border-radius: 5px; font-size: 12px; cursor: pointer; }
+
         .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
         .tab-btn { flex: 1; padding: 10px 6px; border: none; border-radius: 8px; background: #cbd5e1; color: #1e293b; font-weight: bold; font-size: 13px; cursor: pointer; }
         .tab-btn.active { background: #16a34a; color: white; }
@@ -36,46 +46,50 @@
 </head>
 <body>
 
-    <div class="header">
-        <h1>📊 TAHOLE Manager Dashboard</h1>
-        <p>রিয়েল-টাইম ফিল্ড ফলো-আপ প্যানেল</p>
+    <!-- Login Box -->
+    <div id="loginBox">
+        <h2>🔐 Manager Login</h2>
+        <input type="email" id="loginEmail" placeholder="manager@tahole.app" value="manager@tahole.app">
+        <input type="password" id="loginPass" placeholder="Password">
+        <button onclick="doLogin()">Login</button>
+        <p id="loginMsg"></p>
     </div>
 
-    <div class="summary">
-        <div class="summary-box">
-            <div class="num" id="totalPayments">0</div>
-            <div class="label">মোট পেমেন্ট</div>
+    <!-- Dashboard -->
+    <div id="dashboard">
+        <div class="topbar">
+            <span>👤 Manager Dashboard</span>
+            <button onclick="doLogout()">Logout</button>
         </div>
-        <div class="summary-box">
-            <div class="num" id="totalPresent">0</div>
-            <div class="label">আজ উপস্থিত</div>
+
+        <div class="summary">
+            <div class="summary-box">
+                <div class="num" id="totalPayments">0</div>
+                <div class="label">মোট পেমেন্ট</div>
+            </div>
+            <div class="summary-box">
+                <div class="num" id="totalPresent">0</div>
+                <div class="label">আজ উপস্থিত</div>
+            </div>
+            <div class="summary-box">
+                <div class="num" id="totalUnpaid">0</div>
+                <div class="label">আনপেইড</div>
+            </div>
         </div>
-        <div class="summary-box">
-            <div class="num" id="totalUnpaid">0</div>
-            <div class="label">আনপেইড</div>
+
+        <div class="tabs">
+            <button class="tab-btn active" onclick="showTab('payments', this)">💰 পেমেন্ট</button>
+            <button class="tab-btn" onclick="showTab('attendance', this)">📋 উপস্থিতি</button>
+            <button class="tab-btn" onclick="showTab('locations', this)">📍 লোকেশন</button>
         </div>
+
+        <div id="payments" class="section active"><div id="paymentsList"></div></div>
+        <div id="attendance" class="section"><div id="attendanceList"></div></div>
+        <div id="locations" class="section"><div id="locationsList"></div></div>
     </div>
 
-    <div class="tabs">
-        <button class="tab-btn active" onclick="showTab('payments', this)">💰 পেমেন্ট</button>
-        <button class="tab-btn" onclick="showTab('attendance', this)">📋 উপস্থিতি</button>
-        <button class="tab-btn" onclick="showTab('locations', this)">📍 লোকেশন</button>
-    </div>
-
-    <div id="payments" class="section active">
-        <div id="paymentsList"></div>
-    </div>
-
-    <div id="attendance" class="section">
-        <div id="attendanceList"></div>
-    </div>
-
-    <div id="locations" class="section">
-        <div id="locationsList"></div>
-    </div>
-
-    <!-- Firebase SDK -->
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 
     <script>
@@ -91,6 +105,33 @@
 
         firebase.initializeApp(firebaseConfig);
         const db = firebase.database();
+        const auth = firebase.auth();
+
+        function doLogin() {
+            const email = document.getElementById('loginEmail').value.trim();
+            const pass = document.getElementById('loginPass').value.trim();
+            const msg = document.getElementById('loginMsg');
+            msg.innerText = "যাচাই করা হচ্ছে...";
+
+            auth.signInWithEmailAndPassword(email, pass)
+                .then(() => {
+                    msg.innerText = "";
+                    document.getElementById('loginBox').style.display = 'none';
+                    document.getElementById('dashboard').style.display = 'block';
+                    loadData();
+                })
+                .catch((err) => {
+                    msg.innerText = "❌ ভুল ইমেইল বা পাসওয়ার্ড!";
+                });
+        }
+
+        function doLogout() {
+            auth.signOut().then(() => {
+                document.getElementById('dashboard').style.display = 'none';
+                document.getElementById('loginBox').style.display = 'block';
+                document.getElementById('loginPass').value = '';
+            });
+        }
 
         function showTab(tabId, btn) {
             document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
@@ -104,89 +145,101 @@
             return d.getFullYear() + "-" + (d.getMonth()+1) + "-" + d.getDate();
         }
 
-        // ==== Payments Listen ====
-        db.ref('payments').on('value', (snapshot) => {
-            const list = document.getElementById('paymentsList');
-            list.innerHTML = '';
-            const data = snapshot.val();
-            if (!data) {
-                list.innerHTML = '<div class="empty">এখনো কোনো পেমেন্ট রেকর্ড নেই।</div>';
-                document.getElementById('totalPayments').innerText = '0';
-                document.getElementById('totalUnpaid').innerText = '0';
-                return;
-            }
-            const arr = Object.values(data).reverse();
-            let unpaidCount = 0;
-            arr.forEach(r => {
-                if (r.status === 'Unpaid') unpaidCount++;
-                const div = document.createElement('div');
-                div.className = 'card';
-                div.innerHTML = `
-                    <h3>${r.name} <span class="badge ${r.status === 'Paid' ? 'badge-paid' : 'badge-unpaid'}">${r.status}</span></h3>
-                    <div class="info">🏢 কোম্পানি: ${r.company || 'N/A'} | 💵 পরিমাণ: ₹${r.amount}</div>
-                    <div class="info">👤 এক্সিকিউটিভ: ${r.userName || r.user} (${r.user})</div>
-                    ${r.reason ? `<div class="info">📝 কারণ: ${r.reason}</div>` : ''}
-                    <div class="info">🕒 ${r.date}</div>
-                `;
-                list.appendChild(div);
-            });
-            document.getElementById('totalPayments').innerText = arr.length;
-            document.getElementById('totalUnpaid').innerText = unpaidCount;
-        });
+        let dataLoaded = false;
+        function loadData() {
+            if (dataLoaded) return;
+            dataLoaded = true;
 
-        // ==== Attendance Listen ====
-        db.ref('attendance').on('value', (snapshot) => {
-            const list = document.getElementById('attendanceList');
-            list.innerHTML = '';
-            const data = snapshot.val();
-            if (!data) {
-                list.innerHTML = '<div class="empty">এখনো কোনো উপস্থিতি রেকর্ড নেই।</div>';
-                document.getElementById('totalPresent').innerText = '0';
-                return;
-            }
-            const today = todayStr();
-            let presentToday = 0;
-            const users = Object.keys(data).sort();
-            users.forEach(userId => {
-                const dates = data[userId];
-                const todayData = dates[today];
-                const isPresent = !!todayData;
-                if (isPresent) presentToday++;
-                const lastDate = Object.keys(dates).sort().pop();
-                const lastData = dates[lastDate];
-                const div = document.createElement('div');
-                div.className = 'card';
-                div.innerHTML = `
-                    <h3>${lastData?.name || userId} <span class="badge ${isPresent ? 'badge-present' : 'badge-absent'}">${isPresent ? 'আজ উপস্থিত' : 'আজ অনুপস্থিত'}</span></h3>
-                    <div class="info">🆔 ${userId}</div>
-                    <div class="info">📅 সর্বশেষ উপস্থিতি: ${lastDate} (${lastData?.time || ''})</div>
-                `;
-                list.appendChild(div);
+            db.ref('payments').on('value', (snapshot) => {
+                const list = document.getElementById('paymentsList');
+                list.innerHTML = '';
+                const data = snapshot.val();
+                if (!data) {
+                    list.innerHTML = '<div class="empty">কোনো পেমেন্ট নেই।</div>';
+                    document.getElementById('totalPayments').innerText = '0';
+                    document.getElementById('totalUnpaid').innerText = '0';
+                    return;
+                }
+                const arr = Object.values(data).reverse();
+                let unpaidCount = 0;
+                arr.forEach(r => {
+                    if (r.status === 'Unpaid') unpaidCount++;
+                    const div = document.createElement('div');
+                    div.className = 'card';
+                    div.innerHTML = `
+                        <h3>${r.name} <span class="badge ${r.status === 'Paid' ? 'badge-paid' : 'badge-unpaid'}">${r.status}</span></h3>
+                        <div class="info">🏢 ${r.company || 'N/A'} | 💵 ₹${r.amount}</div>
+                        <div class="info">👤 ${r.userName || r.user} (${r.user})</div>
+                        ${r.reason ? `<div class="info">📝 ${r.reason}</div>` : ''}
+                        <div class="info">🕒 ${r.date}</div>
+                    `;
+                    list.appendChild(div);
+                });
+                document.getElementById('totalPayments').innerText = arr.length;
+                document.getElementById('totalUnpaid').innerText = unpaidCount;
             });
-            document.getElementById('totalPresent').innerText = presentToday;
-        });
 
-        // ==== Locations Listen ====
-        db.ref('locations').on('value', (snapshot) => {
-            const list = document.getElementById('locationsList');
-            list.innerHTML = '';
-            const data = snapshot.val();
-            if (!data) {
-                list.innerHTML = '<div class="empty">এখনো কোনো লোকেশন রেকর্ড নেই।</div>';
-                return;
-            }
-            const arr = Object.values(data).reverse();
-            arr.forEach(l => {
-                const div = document.createElement('div');
-                div.className = 'card';
-                div.innerHTML = `
-                    <h3>📍 ${l.userName || l.user} (${l.user})</h3>
-                    <div class="info">অক্ষাংশ/দ্রাঘিমাংশ: ${l.lat}, ${l.lon}</div>
-                    <div class="info">🕒 ${l.time}</div>
-                    <a class="map-link" href="https://www.google.com/maps?q=${l.lat},${l.lon}" target="_blank">🗺️ Google Maps-এ দেখুন</a>
-                `;
-                list.appendChild(div);
+            db.ref('attendance').on('value', (snapshot) => {
+                const list = document.getElementById('attendanceList');
+                list.innerHTML = '';
+                const data = snapshot.val();
+                if (!data) {
+                    list.innerHTML = '<div class="empty">কোনো উপস্থিতি নেই।</div>';
+                    document.getElementById('totalPresent').innerText = '0';
+                    return;
+                }
+                const today = todayStr();
+                let presentToday = 0;
+                Object.keys(data).sort().forEach(userId => {
+                    const dates = data[userId];
+                    const todayData = dates[today];
+                    const isPresent = !!todayData;
+                    if (isPresent) presentToday++;
+                    const lastDate = Object.keys(dates).sort().pop();
+                    const lastData = dates[lastDate];
+                    const div = document.createElement('div');
+                    div.className = 'card';
+                    div.innerHTML = `
+                        <h3>${lastData?.name || userId} <span class="badge ${isPresent ? 'badge-present' : 'badge-absent'}">${isPresent ? 'আজ উপস্থিত' : 'আজ অনুপস্থিত'}</span></h3>
+                        <div class="info">🆔 ${userId}</div>
+                        <div class="info">📅 সর্বশেষ: ${lastDate} (${lastData?.time || ''})</div>
+                    `;
+                    list.appendChild(div);
+                });
+                document.getElementById('totalPresent').innerText = presentToday;
             });
+
+            db.ref('locations').on('value', (snapshot) => {
+                const list = document.getElementById('locationsList');
+                list.innerHTML = '';
+                const data = snapshot.val();
+                if (!data) {
+                    list.innerHTML = '<div class="empty">কোনো লোকেশন নেই।</div>';
+                    return;
+                }
+                Object.values(data).reverse().forEach(l => {
+                    const div = document.createElement('div');
+                    div.className = 'card';
+                    div.innerHTML = `
+                        <h3>📍 ${l.userName || l.user} (${l.user})</h3>
+                        <div class="info">${l.lat}, ${l.lon}</div>
+                        <div class="info">🕒 ${l.time}</div>
+                        <a class="map-link" href="https://www.google.com/maps?q=${l.lat},${l.lon}" target="_blank">🗺️ Google Maps-এ দেখুন</a>
+                    `;
+                    list.appendChild(div);
+                });
+            });
+        }
+
+        auth.onAuthStateChanged((user) => {
+            if (user && user.email === 'manager@tahole.app') {
+                document.getElementById('loginBox').style.display = 'none';
+                document.getElementById('dashboard').style.display = 'block';
+                loadData();
+            } else {
+                document.getElementById('dashboard').style.display = 'none';
+                document.getElementById('loginBox').style.display = 'block';
+            }
         });
     </script>
 </body>
