@@ -2,24 +2,35 @@
 <html lang="bn">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>TAHOLE - Manager Dashboard</title>
     <style>
         * { box-sizing: border-box; }
-        body { font-family: Arial, sans-serif; margin: 0; padding: 12px; background: #f1f5f9; }
-        .header { background: #1e293b; color: white; padding: 14px; border-radius: 10px; margin-bottom: 14px; text-align: center; }
-        .header h1 { margin: 0; font-size: 20px; }
-        .header p { margin: 4px 0 0; font-size: 13px; color: #cbd5e1; }
+        body { font-family: Arial, sans-serif; margin: 0; padding: 12px; background: #f1f5f9; color: #1e293b; }
 
-        #loginBox { max-width: 360px; margin: 60px auto; background: white; padding: 24px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.12); }
+        /* Login */
+        #loginBox { max-width: 360px; margin: 60px auto; background: white; padding: 24px; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.12); }
         #loginBox h2 { text-align: center; color: #1e293b; margin-top: 0; }
-        #loginBox input { width: 100%; padding: 10px; margin-bottom: 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; }
-        #loginBox button { width: 100%; padding: 11px; background: #16a34a; color: white; border: none; border-radius: 6px; font-size: 15px; font-weight: bold; cursor: pointer; }
-        #loginMsg { text-align: center; color: #dc2626; font-size: 13px; font-weight: bold; margin-top: 8px; }
+        #loginBox input { width: 100%; padding: 12px; margin-bottom: 10px; border: 1.5px solid #e2e8f0; border-radius: 10px; font-size: 14px; background: #f8fafc; }
+        #loginBox button { width: 100%; padding: 13px; background: #16a34a; color: white; border: none; border-radius: 10px; font-size: 15px; font-weight: bold; cursor: pointer; }
+        #loginMsg { text-align: center; color: #dc2626; font-size: 13px; font-weight: bold; margin-top: 8px; min-height: 18px; }
 
-        #dashboard { display: none; }
-        .topbar { display: flex; justify-content: space-between; align-items: center; background: #1e293b; color: white; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; }
-        .topbar button { background: #ef4444; color: white; border: none; padding: 6px 10px; border-radius: 5px; font-size: 12px; cursor: pointer; }
+        /* Dashboard */
+        #dashboard { display: none; max-width: 600px; margin: 0 auto; }
+        .topbar { display: flex; justify-content: space-between; align-items: center; background: #1e293b; color: white; padding: 12px 14px; border-radius: 12px; margin-bottom: 12px; }
+        .topbar h1 { margin: 0; font-size: 18px; }
+        .topbar button { background: #ef4444; color: white; border: none; padding: 7px 12px; border-radius: 8px; font-size: 12px; font-weight: bold; cursor: pointer; }
+
+        .summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+        .summary-box { background: white; padding: 10px 6px; border-radius: 12px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.06); }
+        .summary-box .num { font-size: 18px; font-weight: bold; color: #16a34a; }
+        .summary-box .label { font-size: 10px; color: #64748b; margin-top: 2px; }
+
+        .filter-bar { background: white; padding: 12px; border-radius: 12px; margin-bottom: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.06); }
+        .filter-bar label { font-size: 12px; font-weight: bold; color: #475569; display: block; margin-bottom: 4px; }
+        .filter-bar select, .filter-bar input { width: 100%; padding: 10px; border: 1.5px solid #e2e8f0; border-radius: 8px; font-size: 14px; background: #f8fafc; margin-bottom: 10px; }
+        .filter-bar .filter-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .filter-reset { width: 100%; padding: 9px; background: #64748b; color: white; border: none; border-radius: 8px; font-size: 13px; font-weight: bold; cursor: pointer; }
 
         .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
         .tab-btn { flex: 1; padding: 10px 6px; border: none; border-radius: 8px; background: #cbd5e1; color: #1e293b; font-weight: bold; font-size: 13px; cursor: pointer; }
@@ -28,7 +39,7 @@
         .section { display: none; }
         .section.active { display: block; }
 
-        .card { background: white; padding: 12px; border-radius: 8px; margin-bottom: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.06); }
+        .card { background: white; padding: 12px; border-radius: 12px; margin-bottom: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.06); }
         .card h3 { margin: 0 0 8px; font-size: 15px; color: #1e293b; }
         .badge { display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: bold; }
         .badge-paid { background: #dcfce7; color: #166534; }
@@ -37,11 +48,13 @@
         .badge-absent { background: #f1f5f9; color: #64748b; }
         .info { font-size: 13px; color: #475569; margin: 3px 0; }
         .map-link { color: #2563eb; text-decoration: none; font-weight: bold; font-size: 13px; }
-        .summary { display: flex; gap: 8px; margin-bottom: 12px; }
-        .summary-box { flex: 1; background: white; padding: 10px; border-radius: 8px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.06); }
-        .summary-box .num { font-size: 20px; font-weight: bold; color: #16a34a; }
-        .summary-box .label { font-size: 11px; color: #64748b; }
-        .empty { text-align: center; color: #94a3b8; font-size: 14px; padding: 20px; }
+        .empty { text-align: center; color: #94a3b8; font-size: 13px; padding: 20px; }
+
+        .month-total {
+            background: #dcfce7; color: #166534; padding: 10px 14px;
+            border-radius: 12px; font-weight: bold; font-size: 14px; text-align: center;
+            margin-bottom: 12px;
+        }
     </style>
 </head>
 <body>
@@ -58,24 +71,46 @@
     <!-- Dashboard -->
     <div id="dashboard">
         <div class="topbar">
-            <span>👤 Manager Dashboard</span>
+            <h1>📊 Manager Dashboard</h1>
             <button onclick="doLogout()">Logout</button>
         </div>
 
         <div class="summary">
-            <div class="summary-box">
-                <div class="num" id="totalPayments">0</div>
-                <div class="label">মোট পেমেন্ট</div>
-            </div>
-            <div class="summary-box">
-                <div class="num" id="totalPresent">0</div>
-                <div class="label">আজ উপস্থিত</div>
-            </div>
-            <div class="summary-box">
-                <div class="num" id="totalUnpaid">0</div>
-                <div class="label">আনপেইড</div>
-            </div>
+            <div class="summary-box"><div class="num" id="totalPayments">0</div><div class="label">মোট পেমেন্ট</div></div>
+            <div class="summary-box"><div class="num" id="totalCollected">₹0</div><div class="label">মোট আদায়</div></div>
+            <div class="summary-box"><div class="num" id="totalPresent">0</div><div class="label">আজ উপস্থিত</div></div>
+            <div class="summary-box"><div class="num" id="totalUnpaid">0</div><div class="label">আনপেইড</div></div>
         </div>
+
+        <!-- Filter Bar -->
+        <div class="filter-bar">
+            <label>📅 মাস নির্বাচন করুন</label>
+            <select id="monthFilter" onchange="applyFilters()">
+                <option value="ALL">সব মাস</option>
+            </select>
+
+            <label>🔍 নির্দিষ্ট তারিখ (ঐচ্ছিক)</label>
+            <input type="date" id="dateFilter" onchange="applyFilters()">
+
+            <div class="filter-row">
+                <div>
+                    <label>👤 FOS Name</label>
+                    <select id="fosFilter" onchange="applyFilters()">
+                        <option value="ALL">সব FOS</option>
+                    </select>
+                </div>
+                <div>
+                    <label>📁 Portfolio</label>
+                    <select id="portfolioFilter" onchange="applyFilters()">
+                        <option value="ALL">সব Portfolio</option>
+                    </select>
+                </div>
+            </div>
+
+            <button class="filter-reset" onclick="resetFilters()">🔄 ফিল্টার রিসেট করুন</button>
+        </div>
+
+        <div class="month-total" id="monthTotalBanner">সব মাসের ডেটা</div>
 
         <div class="tabs">
             <button class="tab-btn active" onclick="showTab('payments', this)">💰 পেমেন্ট</button>
@@ -107,6 +142,10 @@
         const db = firebase.database();
         const auth = firebase.auth();
 
+        let allPayments = [];
+        let allAttendance = {};
+        let allLocations = [];
+
         function doLogin() {
             const email = document.getElementById('loginEmail').value.trim();
             const pass = document.getElementById('loginPass').value.trim();
@@ -120,7 +159,7 @@
                     document.getElementById('dashboard').style.display = 'block';
                     loadData();
                 })
-                .catch((err) => {
+                .catch(() => {
                     msg.innerText = "❌ ভুল ইমেইল বা পাসওয়ার্ড!";
                 });
         }
@@ -145,89 +184,245 @@
             return d.getFullYear() + "-" + (d.getMonth()+1) + "-" + d.getDate();
         }
 
+        function parseRecordDate(dateStr) {
+            if (!dateStr) return null;
+            try {
+                const m = dateStr.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+                if (m) {
+                    const d = parseInt(m[1], 10);
+                    const mo = parseInt(m[2], 10);
+                    const y = parseInt(m[3], 10);
+                    return { day: d, month: mo, year: y, key: y + '-' + String(mo).padStart(2,'0') + '-' + String(d).padStart(2,'0') };
+                }
+                const dt = new Date(dateStr);
+                if (!isNaN(dt.getTime())) {
+                    return {
+                        day: dt.getDate(), month: dt.getMonth()+1, year: dt.getFullYear(),
+                        key: dt.getFullYear() + '-' + String(dt.getMonth()+1).padStart(2,'0') + '-' + String(dt.getDate()).padStart(2,'0')
+                    };
+                }
+            } catch(e) {}
+            return null;
+        }
+
+        function monthKey(d) {
+            return d ? (d.year + '-' + String(d.month).padStart(2,'0')) : null;
+        }
+
+        function monthLabel(key) {
+            if (!key) return '';
+            const [y, m] = key.split('-');
+            const names = ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+            return names[parseInt(m, 10)] + ' ' + y;
+        }
+
         let dataLoaded = false;
         function loadData() {
             if (dataLoaded) return;
             dataLoaded = true;
 
             db.ref('payments').on('value', (snapshot) => {
-                const list = document.getElementById('paymentsList');
-                list.innerHTML = '';
                 const data = snapshot.val();
-                if (!data) {
-                    list.innerHTML = '<div class="empty">কোনো পেমেন্ট নেই।</div>';
-                    document.getElementById('totalPayments').innerText = '0';
-                    document.getElementById('totalUnpaid').innerText = '0';
-                    return;
-                }
-                const arr = Object.values(data).reverse();
-                let unpaidCount = 0;
-                arr.forEach(r => {
-                    if (r.status === 'Unpaid') unpaidCount++;
-                    const div = document.createElement('div');
-                    div.className = 'card';
-                    div.innerHTML = `
-                        <h3>${r.name} <span class="badge ${r.status === 'Paid' ? 'badge-paid' : 'badge-unpaid'}">${r.status}</span></h3>
-                        <div class="info">🏢 ${r.company || 'N/A'} | 💵 ₹${r.amount}</div>
-                        <div class="info">👤 ${r.userName || r.user} (${r.user})</div>
-                        ${r.reason ? `<div class="info">📝 ${r.reason}</div>` : ''}
-                        <div class="info">🕒 ${r.date}</div>
-                    `;
-                    list.appendChild(div);
-                });
-                document.getElementById('totalPayments').innerText = arr.length;
-                document.getElementById('totalUnpaid').innerText = unpaidCount;
+                allPayments = data ? Object.values(data) : [];
+                buildFilterOptions();
+                applyFilters();
             });
 
             db.ref('attendance').on('value', (snapshot) => {
-                const list = document.getElementById('attendanceList');
-                list.innerHTML = '';
-                const data = snapshot.val();
-                if (!data) {
-                    list.innerHTML = '<div class="empty">কোনো উপস্থিতি নেই।</div>';
-                    document.getElementById('totalPresent').innerText = '0';
-                    return;
-                }
-                const today = todayStr();
-                let presentToday = 0;
-                Object.keys(data).sort().forEach(userId => {
-                    const dates = data[userId];
-                    const todayData = dates[today];
-                    const isPresent = !!todayData;
-                    if (isPresent) presentToday++;
-                    const lastDate = Object.keys(dates).sort().pop();
-                    const lastData = dates[lastDate];
-                    const div = document.createElement('div');
-                    div.className = 'card';
-                    div.innerHTML = `
-                        <h3>${lastData?.name || userId} <span class="badge ${isPresent ? 'badge-present' : 'badge-absent'}">${isPresent ? 'আজ উপস্থিত' : 'আজ অনুপস্থিত'}</span></h3>
-                        <div class="info">🆔 ${userId}</div>
-                        <div class="info">📅 সর্বশেষ: ${lastDate} (${lastData?.time || ''})</div>
-                    `;
-                    list.appendChild(div);
-                });
-                document.getElementById('totalPresent').innerText = presentToday;
+                allAttendance = snapshot.val() || {};
+                applyFilters();
             });
 
             db.ref('locations').on('value', (snapshot) => {
-                const list = document.getElementById('locationsList');
-                list.innerHTML = '';
                 const data = snapshot.val();
-                if (!data) {
-                    list.innerHTML = '<div class="empty">কোনো লোকেশন নেই।</div>';
-                    return;
-                }
-                Object.values(data).reverse().forEach(l => {
-                    const div = document.createElement('div');
-                    div.className = 'card';
-                    div.innerHTML = `
-                        <h3>📍 ${l.userName || l.user} (${l.user})</h3>
-                        <div class="info">${l.lat}, ${l.lon}</div>
-                        <div class="info">🕒 ${l.time}</div>
-                        <a class="map-link" href="https://www.google.com/maps?q=${l.lat},${l.lon}" target="_blank">🗺️ Google Maps-এ দেখুন</a>
-                    `;
-                    list.appendChild(div);
-                });
+                allLocations = data ? Object.values(data) : [];
+                buildFilterOptions();
+                applyFilters();
+            });
+        }
+
+        function buildFilterOptions() {
+            // Months
+            const selM = document.getElementById('monthFilter');
+            const curM = selM.value;
+            const months = new Set();
+            allPayments.forEach(r => { const d = parseRecordDate(r.date); if (d) months.add(monthKey(d)); });
+            allLocations.forEach(l => { const d = parseRecordDate(l.time); if (d) months.add(monthKey(d)); });
+            const now = new Date();
+            months.add(now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0'));
+            const sortedM = Array.from(months).sort().reverse();
+            selM.innerHTML = '<option value="ALL">সব মাস</option>';
+            sortedM.forEach(mk => {
+                const opt = document.createElement('option');
+                opt.value = mk; opt.innerText = monthLabel(mk);
+                selM.appendChild(opt);
+            });
+            if (curM && sortedM.includes(curM)) selM.value = curM;
+
+            // FOS Names
+            const selF = document.getElementById('fosFilter');
+            const curF = selF.value;
+            const fosSet = new Set();
+            allPayments.forEach(r => { if (r.userName) fosSet.add(r.userName); });
+            allLocations.forEach(l => { if (l.userName) fosSet.add(l.userName); });
+            const sortedF = Array.from(fosSet).sort();
+            selF.innerHTML = '<option value="ALL">সব FOS</option>';
+            sortedF.forEach(name => {
+                const opt = document.createElement('option');
+                opt.value = name; opt.innerText = name;
+                selF.appendChild(opt);
+            });
+            if (curF && sortedF.includes(curF)) selF.value = curF;
+
+            // Portfolios
+            const selP = document.getElementById('portfolioFilter');
+            const curP = selP.value;
+            const portSet = new Set();
+            allPayments.forEach(r => { if (r.company) portSet.add(r.company); });
+            const sortedP = Array.from(portSet).sort();
+            selP.innerHTML = '<option value="ALL">সব Portfolio</option>';
+            sortedP.forEach(p => {
+                const opt = document.createElement('option');
+                opt.value = p; opt.innerText = p;
+                selP.appendChild(opt);
+            });
+            if (curP && sortedP.includes(curP)) selP.value = curP;
+        }
+
+        function applyFilters() {
+            const monthVal = document.getElementById('monthFilter').value;
+            const dateVal = document.getElementById('dateFilter').value;
+            const fosVal = document.getElementById('fosFilter').value;
+            const portVal = document.getElementById('portfolioFilter').value;
+
+            function matchesDate(dateStr) {
+                const d = parseRecordDate(dateStr);
+                if (!d) return monthVal === 'ALL' && !dateVal;
+                if (dateVal && d.key !== dateVal) return false;
+                if (monthVal !== 'ALL' && monthKey(d) !== monthVal) return false;
+                return true;
+            }
+
+            function matchesFos(name) {
+                return fosVal === 'ALL' || (name || '') === fosVal;
+            }
+
+            function matchesPortfolio(p) {
+                return portVal === 'ALL' || (p || '') === portVal;
+            }
+
+            // Banner
+            const banner = document.getElementById('monthTotalBanner');
+            let parts = [];
+            if (monthVal !== 'ALL') parts.push(monthLabel(monthVal));
+            if (dateVal) parts.push('তারিখ: ' + dateVal);
+            if (fosVal !== 'ALL') parts.push('FOS: ' + fosVal);
+            if (portVal !== 'ALL') parts.push('Portfolio: ' + portVal);
+            banner.innerText = parts.length ? '📅 ' + parts.join(' | ') : '📅 সব ডেটা';
+
+            // Payments
+            const filteredPayments = allPayments.filter(r =>
+                matchesDate(r.date) && matchesFos(r.userName) && matchesPortfolio(r.company)
+            );
+            renderPayments(filteredPayments);
+
+            // Attendance (মাস/তারিখ/এক্সিকিউটিভ অনুযায়ী)
+            renderAttendance(fosVal);
+
+            // Locations
+            const filteredLocations = allLocations.filter(l =>
+                matchesDate(l.time) && matchesFos(l.userName)
+            );
+            renderLocations(filteredLocations);
+        }
+
+        function resetFilters() {
+            document.getElementById('monthFilter').value = 'ALL';
+            document.getElementById('dateFilter').value = '';
+            document.getElementById('fosFilter').value = 'ALL';
+            document.getElementById('portfolioFilter').value = 'ALL';
+            applyFilters();
+        }
+
+        function renderPayments(arr) {
+            const list = document.getElementById('paymentsList');
+            list.innerHTML = '';
+            if (!arr.length) {
+                list.innerHTML = '<div class="empty">এই ফিল্টারে কোনো পেমেন্ট নেই।</div>';
+                document.getElementById('totalPayments').innerText = '0';
+                document.getElementById('totalUnpaid').innerText = '0';
+                document.getElementById('totalCollected').innerText = '₹0';
+                return;
+            }
+            let unpaidCount = 0, collected = 0;
+            arr.slice().reverse().forEach(r => {
+                if (r.status === 'Unpaid') unpaidCount++;
+                else if (r.status === 'Paid') collected += parseFloat(r.amount || 0) || 0;
+
+                const div = document.createElement('div');
+                div.className = 'card';
+                div.innerHTML = `
+                    <h3>${r.name} <span class="badge ${r.status === 'Paid' ? 'badge-paid' : 'badge-unpaid'}">${r.status}</span></h3>
+                    <div class="info">🏢 ${r.company || 'N/A'} | 💵 ₹${r.amount || '0'}</div>
+                    <div class="info">👤 ${r.userName || r.user} (${r.user})</div>
+                    ${r.reason ? `<div class="info">📝 ${r.reason}</div>` : ''}
+                    <div class="info">🕒 ${r.date}</div>
+                `;
+                list.appendChild(div);
+            });
+            document.getElementById('totalPayments').innerText = arr.length;
+            document.getElementById('totalUnpaid').innerText = unpaidCount;
+            document.getElementById('totalCollected').innerText = '₹' + collected.toLocaleString();
+        }
+
+        function renderAttendance(fosFilter) {
+            const list = document.getElementById('attendanceList');
+            list.innerHTML = '';
+            if (!Object.keys(allAttendance).length) {
+                list.innerHTML = '<div class="empty">কোনো উপস্থিতি নেই।</div>';
+                document.getElementById('totalPresent').innerText = '0';
+                return;
+            }
+            const today = todayStr();
+            let presentToday = 0;
+            Object.keys(allAttendance).sort().forEach(userId => {
+                const dates = allAttendance[userId];
+                const lastDate = Object.keys(dates).sort().pop();
+                const lastData = dates[lastDate];
+                if (fosFilter !== 'ALL' && (lastData?.name || '') !== fosFilter) return;
+
+                const todayData = dates[today];
+                const isPresent = !!todayData;
+                if (isPresent) presentToday++;
+                const div = document.createElement('div');
+                div.className = 'card';
+                div.innerHTML = `
+                    <h3>${lastData?.name || userId} <span class="badge ${isPresent ? 'badge-present' : 'badge-absent'}">${isPresent ? 'আজ উপস্থিত' : 'আজ অনুপস্থিত'}</span></h3>
+                    <div class="info">🆔 ${userId}</div>
+                    <div class="info">📅 সর্বশেষ: ${lastDate} (${lastData?.time || ''})</div>
+                `;
+                list.appendChild(div);
+            });
+            document.getElementById('totalPresent').innerText = presentToday;
+        }
+
+        function renderLocations(arr) {
+            const list = document.getElementById('locationsList');
+            list.innerHTML = '';
+            if (!arr.length) {
+                list.innerHTML = '<div class="empty">এই ফিল্টারে কোনো লোকেশন নেই।</div>';
+                return;
+            }
+            arr.slice().reverse().forEach(l => {
+                const div = document.createElement('div');
+                div.className = 'card';
+                div.innerHTML = `
+                    <h3>📍 ${l.userName || l.user} (${l.user})</h3>
+                    <div class="info">${l.lat}, ${l.lon}</div>
+                    <div class="info">🕒 ${l.time}</div>
+                    <a class="map-link" href="https://www.google.com/maps?q=${l.lat},${l.lon}" target="_blank">🗺️ Google Maps-এ দেখুন</a>
+                `;
+                list.appendChild(div);
             });
         }
 
