@@ -38,10 +38,7 @@
         .select-bar label { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: bold; color: #991b1b; }
         .select-bar input[type="checkbox"] { width: 18px; height: 18px; }
         .select-bar .btn-group { display: flex; gap: 6px; }
-        .select-bar button {
-            color: white; border: none; padding: 8px 10px;
-            border-radius: 8px; font-size: 12px; font-weight: bold; cursor: pointer;
-        }
+        .select-bar button { color: white; border: none; padding: 8px 10px; border-radius: 8px; font-size: 12px; font-weight: bold; cursor: pointer; }
         .btn-del-selected { background: #ea580c; }
         .btn-del-filtered { background: #dc2626; }
 
@@ -70,7 +67,7 @@
             border-radius: 12px; font-weight: bold; font-size: 14px; text-align: center;
             margin-bottom: 12px;
         }
-        .payment-checkbox { width: 20px; height: 20px; margin-right: 8px; margin-top: 2px; }
+        .item-checkbox { width: 20px; height: 20px; margin-right: 8px; margin-top: 2px; }
     </style>
 </head>
 <body>
@@ -129,11 +126,11 @@
         <div class="select-bar" id="selectionBar">
             <label>
                 <input type="checkbox" id="selectAllFiltered" onchange="toggleSelectAllFiltered(this.checked)">
-                Select All (<span id="selectedPaymentCount">0</span>)
+                Select All (<span id="selectedItemCount">0</span>)
             </label>
             <div class="btn-group">
-                <button class="btn-del-selected" onclick="deleteSelectedPayments()">🗑️ Delete Selected</button>
-                <button class="btn-del-filtered" onclick="deleteFilteredPayments()">🗑️ Filtered Delete</button>
+                <button class="btn-del-selected" onclick="deleteSelectedItems()">🗑️ Delete Selected</button>
+                <button class="btn-del-filtered" onclick="deleteFilteredItems()">🗑️ Filtered Delete</button>
             </div>
         </div>
 
@@ -171,7 +168,10 @@
         let allAttendance = {};
         let allLocations = [];
         let currentFilteredPaymentKeys = [];
-        let selectedPaymentKeys = new Set();
+        let currentFilteredLocationKeys = [];
+        let currentFilteredAttendanceKeys = [];
+        let selectedKeys = new Set();
+        let activeTab = 'payments';
 
         function doLogin() {
             const email = document.getElementById('loginEmail').value.trim();
@@ -193,15 +193,21 @@
                 document.getElementById('dashboard').style.display = 'none';
                 document.getElementById('loginBox').style.display = 'block';
                 document.getElementById('loginPass').value = '';
-                selectedPaymentKeys.clear();
+                selectedKeys.clear();
             });
         }
 
         function showTab(tabId, btn) {
+            activeTab = tabId;
+            selectedKeys.clear();
+            document.getElementById('selectAllFiltered').checked = false;
+            document.getElementById('selectedItemCount').innerText = '0';
+
             document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
             document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
             document.getElementById(tabId).classList.add('active');
             btn.classList.add('active');
+            applyFilters();
         }
 
         function parseRecordDate(dateStr) {
@@ -242,6 +248,7 @@
 
             db.ref('attendance').on('value', (snapshot) => {
                 allAttendance = snapshot.val() || {};
+                // attendance flatten: userId_date -> data
                 applyFilters();
             });
 
@@ -322,7 +329,9 @@
             if (portVal !== 'ALL') parts.push('Portfolio: ' + portVal);
             banner.innerText = parts.length ? '📅 ' + parts.join(' | ') : '📅 সব ডেটা';
 
-            selectedPaymentKeys.clear();
+            selectedKeys.clear();
+            document.getElementById('selectAllFiltered').checked = false;
+            document.getElementById('selectedItemCount').innerText = '0';
 
             const filteredPayments = allPayments.filter(r => matchesDate(r.date) && matchesFos(r.userName) && matchesPortfolio(r.company));
             currentFilteredPaymentKeys = filteredPayments.map(r => r._key);
@@ -331,6 +340,7 @@
             renderAttendance(fosVal);
 
             const filteredLocations = allLocations.filter(l => matchesDate(l.time) && matchesFos(l.userName));
+            currentFilteredLocationKeys = filteredLocations.map(l => l._key);
             renderLocations(filteredLocations);
         }
 
@@ -342,46 +352,62 @@
             applyFilters();
         }
 
-        function togglePaymentCheckbox(key, checked) {
-            if (checked) selectedPaymentKeys.add(key);
-            else selectedPaymentKeys.delete(key);
-            document.getElementById('selectedPaymentCount').innerText = selectedPaymentKeys.size;
+        // ==== SELECTION & DELETE (Context-aware by activeTab) ====
+        function toggleItemCheckbox(key, checked) {
+            if (checked) selectedKeys.add(key);
+            else selectedKeys.delete(key);
+            document.getElementById('selectedItemCount').innerText = selectedKeys.size;
         }
 
         function toggleSelectAllFiltered(checked) {
-            selectedPaymentKeys.clear();
-            const boxes = document.querySelectorAll('.payment-checkbox');
-            boxes.forEach(box => {
+            selectedKeys.clear();
+            document.querySelectorAll('.item-checkbox').forEach(box => {
                 box.checked = checked;
-                if (checked) selectedPaymentKeys.add(box.dataset.key);
+                if (checked) selectedKeys.add(box.dataset.key);
             });
-            document.getElementById('selectedPaymentCount').innerText = selectedPaymentKeys.size;
+            document.getElementById('selectedItemCount').innerText = selectedKeys.size;
         }
 
-        function deleteSelectedPayments() {
-            if (!selectedPaymentKeys.size) { alert('আগে কিছু পেমেন্ট সিলেক্ট করুন'); return; }
-            if (!confirm('আপনি কি সিলেক্ট করা ' + selectedPaymentKeys.size + ' টি পেমেন্ট রেকর্ড মুছে ফেলতে চান?')) return;
+        function deleteSelectedItems() {
+            if (!selectedKeys.size) { alert('আগে কিছু সিলেক্ট করুন'); return; }
+            if (!confirm('সিলেক্ট করা ' + selectedKeys.size + ' টি রেকর্ড মুছে ফেলতে চান?')) return;
 
-            selectedPaymentKeys.forEach(key => {
-                db.ref('payments/' + key).remove();
+            selectedKeys.forEach(key => {
+                if (activeTab === 'payments') db.ref('payments/' + key).remove();
+                else if (activeTab === 'locations') db.ref('locations/' + key).remove();
+                // attendance handled by compound key userId||date
+                else if (activeTab === 'attendance') {
+                    const [uid, dt] = key.split('||');
+                    db.ref('attendance/' + uid + '/' + dt).remove();
+                }
             });
-            selectedPaymentKeys.clear();
+            selectedKeys.clear();
             document.getElementById('selectAllFiltered').checked = false;
-            document.getElementById('selectedPaymentCount').innerText = '0';
-            alert('✅ সিলেক্ট করা পেমেন্ট রেকর্ড মুছে ফেলা হয়েছে!');
+            document.getElementById('selectedItemCount').innerText = '0';
+            alert('✅ সিলেক্ট করা রেকর্ড মুছে ফেলা হয়েছে!');
         }
 
-        function deleteFilteredPayments() {
-            if (!currentFilteredPaymentKeys.length) { alert('মুছে ফেলার জন্য কোনো পেমেন্ট নেই'); return; }
-            if (!confirm('আপনি কি এই ফিল্টারে থাকা সব ' + currentFilteredPaymentKeys.length + ' টি পেমেন্ট রেকর্ড মুছে ফেলতে চান?')) return;
+        function deleteFilteredItems() {
+            let keys = [];
+            if (activeTab === 'payments') keys = currentFilteredPaymentKeys;
+            else if (activeTab === 'locations') keys = currentFilteredLocationKeys;
+            else if (activeTab === 'attendance') keys = currentFilteredAttendanceKeys;
 
-            currentFilteredPaymentKeys.forEach(key => {
-                db.ref('payments/' + key).remove();
+            if (!keys.length) { alert('মুছে ফেলার জন্য কোনো রেকর্ড নেই'); return; }
+            if (!confirm('ফিল্টারে থাকা সব ' + keys.length + ' টি রেকর্ড মুছে ফেলতে চান?')) return;
+
+            keys.forEach(key => {
+                if (activeTab === 'payments') db.ref('payments/' + key).remove();
+                else if (activeTab === 'locations') db.ref('locations/' + key).remove();
+                else if (activeTab === 'attendance') {
+                    const [uid, dt] = key.split('||');
+                    db.ref('attendance/' + uid + '/' + dt).remove();
+                }
             });
-            selectedPaymentKeys.clear();
+            selectedKeys.clear();
             document.getElementById('selectAllFiltered').checked = false;
-            document.getElementById('selectedPaymentCount').innerText = '0';
-            alert('✅ ফিল্টার করা সব পেমেন্ট রেকর্ড মুছে ফেলা হয়েছে!');
+            document.getElementById('selectedItemCount').innerText = '0';
+            alert('✅ ফিল্টার করা রেকর্ড মুছে ফেলা হয়েছে!');
         }
 
         function renderPayments(arr) {
@@ -392,7 +418,6 @@
                 document.getElementById('totalPayments').innerText = '0';
                 document.getElementById('totalUnpaid').innerText = '0';
                 document.getElementById('totalCollected').innerText = '₹0';
-                document.getElementById('selectedPaymentCount').innerText = '0';
                 return;
             }
             let unpaidCount = 0, collected = 0;
@@ -400,14 +425,12 @@
                 if (r.status === 'Unpaid') unpaidCount++;
                 else if (r.status === 'Paid') collected += parseFloat(r.amount || 0) || 0;
 
-                const isChecked = selectedPaymentKeys.has(r._key);
-
                 const div = document.createElement('div');
                 div.className = 'card';
                 div.innerHTML = `
-                    <input type="checkbox" class="payment-checkbox" data-key="${r._key}"
-                        ${isChecked ? 'checked' : ''}
-                        onchange="togglePaymentCheckbox('${r._key}', this.checked)">
+                    <input type="checkbox" class="item-checkbox" data-key="${r._key}"
+                        ${selectedKeys.has(r._key) ? 'checked' : ''}
+                        onchange="toggleItemCheckbox('${r._key}', this.checked)">
                     <div class="card-content">
                         <h3>${r.name} <span class="badge ${r.status === 'Paid' ? 'badge-paid' : 'badge-unpaid'}">${r.status}</span></h3>
                         <div class="info">🏢 ${r.company || 'N/A'} | 💵 ₹${r.amount || '0'}</div>
@@ -422,7 +445,6 @@
             document.getElementById('totalPayments').innerText = arr.length;
             document.getElementById('totalUnpaid').innerText = unpaidCount;
             document.getElementById('totalCollected').innerText = '₹' + collected.toLocaleString();
-            document.getElementById('selectedPaymentCount').innerText = selectedPaymentKeys.size;
         }
 
         function deleteSinglePayment(key) {
@@ -436,11 +458,14 @@
             if (!Object.keys(allAttendance).length) {
                 list.innerHTML = '<div class="empty">কোনো উপস্থিতি নেই।</div>';
                 document.getElementById('totalPresent').innerText = '0';
+                currentFilteredAttendanceKeys = [];
                 return;
             }
             const today = new Date();
             const todayKey = today.getFullYear() + "-" + (today.getMonth()+1) + "-" + today.getDate();
             let presentToday = 0;
+            let keys = [];
+
             Object.keys(allAttendance).sort().forEach(userId => {
                 const dates = allAttendance[userId];
                 const lastDate = Object.keys(dates).sort().pop();
@@ -448,18 +473,32 @@
                 if (fosFilter !== 'ALL' && (lastData?.name || '') !== fosFilter) return;
                 const isPresent = !!dates[todayKey];
                 if (isPresent) presentToday++;
+
+                const compKey = userId + '||' + lastDate;
+                keys.push(compKey);
+
                 const div = document.createElement('div');
                 div.className = 'card';
                 div.innerHTML = `
+                    <input type="checkbox" class="item-checkbox" data-key="${compKey}"
+                        ${selectedKeys.has(compKey) ? 'checked' : ''}
+                        onchange="toggleItemCheckbox('${compKey}', this.checked)">
                     <div class="card-content">
                         <h3>${lastData?.name || userId} <span class="badge ${isPresent ? 'badge-present' : 'badge-absent'}">${isPresent ? 'আজ উপস্থিত' : 'আজ অনুপস্থিত'}</span></h3>
                         <div class="info">🆔 ${userId}</div>
                         <div class="info">📅 সর্বশেষ: ${lastDate} (${lastData?.time || ''})</div>
                     </div>
+                    <button class="del-btn" onclick="deleteSingleAttendance('${userId}','${lastDate}')">❌</button>
                 `;
                 list.appendChild(div);
             });
             document.getElementById('totalPresent').innerText = presentToday;
+            currentFilteredAttendanceKeys = keys;
+        }
+
+        function deleteSingleAttendance(userId, dateKey) {
+            if (!confirm('এই উপস্থিতি রেকর্ডটি মুছে ফেলবেন?')) return;
+            db.ref('attendance/' + userId + '/' + dateKey).remove();
         }
 
         function renderLocations(arr) {
@@ -473,6 +512,9 @@
                 const div = document.createElement('div');
                 div.className = 'card';
                 div.innerHTML = `
+                    <input type="checkbox" class="item-checkbox" data-key="${l._key}"
+                        ${selectedKeys.has(l._key) ? 'checked' : ''}
+                        onchange="toggleItemCheckbox('${l._key}', this.checked)">
                     <div class="card-content">
                         <h3>📍 ${l.userName || l.user} (${l.user})</h3>
                         <div class="info">${l.lat}, ${l.lon}</div>
