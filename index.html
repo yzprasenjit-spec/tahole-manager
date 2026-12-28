@@ -122,7 +122,6 @@
 
         <div class="month-total" id="monthTotalBanner">সব ডেটা</div>
 
-        <!-- Selection & Delete Bar -->
         <div class="select-bar" id="selectionBar">
             <label>
                 <input type="checkbox" id="selectAllFiltered" onchange="toggleSelectAllFiltered(this.checked)">
@@ -248,7 +247,6 @@
 
             db.ref('attendance').on('value', (snapshot) => {
                 allAttendance = snapshot.val() || {};
-                // attendance flatten: userId_date -> data
                 applyFilters();
             });
 
@@ -352,7 +350,6 @@
             applyFilters();
         }
 
-        // ==== SELECTION & DELETE (Context-aware by activeTab) ====
         function toggleItemCheckbox(key, checked) {
             if (checked) selectedKeys.add(key);
             else selectedKeys.delete(key);
@@ -375,7 +372,6 @@
             selectedKeys.forEach(key => {
                 if (activeTab === 'payments') db.ref('payments/' + key).remove();
                 else if (activeTab === 'locations') db.ref('locations/' + key).remove();
-                // attendance handled by compound key userId||date
                 else if (activeTab === 'attendance') {
                     const [uid, dt] = key.split('||');
                     db.ref('attendance/' + uid + '/' + dt).remove();
@@ -432,9 +428,10 @@
                         ${selectedKeys.has(r._key) ? 'checked' : ''}
                         onchange="toggleItemCheckbox('${r._key}', this.checked)">
                     <div class="card-content">
-                        <h3>${r.name} <span class="badge ${r.status === 'Paid' ? 'badge-paid' : 'badge-unpaid'}">${r.status}</span></h3>
+                        <h3>${r.account || r.name || 'N/A'} <span class="badge ${r.status === 'Paid' ? 'badge-paid' : 'badge-unpaid'}">${r.status}</span></h3>
+                        ${r.custName ? `<div class="info">👤 Customer: ${r.custName}</div>` : ''}
                         <div class="info">🏢 ${r.company || 'N/A'} | 💵 ₹${r.amount || '0'}</div>
-                        <div class="info">👤 ${r.userName || r.user} (${r.user})</div>
+                        <div class="info">🧑‍💼 ${r.userName || r.user} (${r.user})</div>
                         ${r.reason ? `<div class="info">📝 ${r.reason}</div>` : ''}
                         <div class="info">🕒 ${r.date}</div>
                     </div>
