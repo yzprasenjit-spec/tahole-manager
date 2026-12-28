@@ -8,14 +8,12 @@
         * { box-sizing: border-box; }
         body { font-family: Arial, sans-serif; margin: 0; padding: 12px; background: #f1f5f9; color: #1e293b; }
 
-        /* Login */
         #loginBox { max-width: 360px; margin: 60px auto; background: white; padding: 24px; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.12); }
         #loginBox h2 { text-align: center; color: #1e293b; margin-top: 0; }
         #loginBox input { width: 100%; padding: 12px; margin-bottom: 10px; border: 1.5px solid #e2e8f0; border-radius: 10px; font-size: 14px; background: #f8fafc; }
         #loginBox button { width: 100%; padding: 13px; background: #16a34a; color: white; border: none; border-radius: 10px; font-size: 15px; font-weight: bold; cursor: pointer; }
         #loginMsg { text-align: center; color: #dc2626; font-size: 13px; font-weight: bold; margin-top: 8px; min-height: 18px; }
 
-        /* Dashboard */
         #dashboard { display: none; max-width: 600px; margin: 0 auto; }
         .topbar { display: flex; justify-content: space-between; align-items: center; background: #1e293b; color: white; padding: 12px 14px; border-radius: 12px; margin-bottom: 12px; }
         .topbar h1 { margin: 0; font-size: 18px; }
@@ -32,16 +30,20 @@
         .filter-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
         .filter-reset { width: 100%; padding: 9px; background: #64748b; color: white; border: none; border-radius: 8px; font-size: 13px; font-weight: bold; cursor: pointer; margin-bottom: 8px; }
 
-        .delete-filtered-bar {
-            display: flex; align-items: center; justify-content: space-between;
+        .select-bar {
+            display: flex; align-items: center; justify-content: space-between; gap: 8px;
             background: #fee2e2; padding: 10px 12px; border-radius: 10px; margin-bottom: 12px;
-            border: 1px solid #fecaca;
+            border: 1px solid #fecaca; flex-wrap: wrap;
         }
-        .delete-filtered-bar span { font-size: 13px; font-weight: bold; color: #991b1b; }
-        .delete-filtered-bar button {
-            background: #dc2626; color: white; border: none; padding: 8px 12px;
+        .select-bar label { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: bold; color: #991b1b; }
+        .select-bar input[type="checkbox"] { width: 18px; height: 18px; }
+        .select-bar .btn-group { display: flex; gap: 6px; }
+        .select-bar button {
+            color: white; border: none; padding: 8px 10px;
             border-radius: 8px; font-size: 12px; font-weight: bold; cursor: pointer;
         }
+        .btn-del-selected { background: #ea580c; }
+        .btn-del-filtered { background: #dc2626; }
 
         .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
         .tab-btn { flex: 1; padding: 10px 6px; border: none; border-radius: 8px; background: #cbd5e1; color: #1e293b; font-weight: bold; font-size: 13px; cursor: pointer; }
@@ -68,11 +70,11 @@
             border-radius: 12px; font-weight: bold; font-size: 14px; text-align: center;
             margin-bottom: 12px;
         }
+        .payment-checkbox { width: 20px; height: 20px; margin-right: 8px; margin-top: 2px; }
     </style>
 </head>
 <body>
 
-    <!-- Login Box -->
     <div id="loginBox">
         <h2>🔐 Manager Login</h2>
         <input type="email" id="loginEmail" placeholder="manager@tahole.app" value="manager@tahole.app">
@@ -81,7 +83,6 @@
         <p id="loginMsg"></p>
     </div>
 
-    <!-- Dashboard -->
     <div id="dashboard">
         <div class="topbar">
             <h1>📊 Manager Dashboard</h1>
@@ -95,7 +96,6 @@
             <div class="summary-box"><div class="num" id="totalUnpaid">0</div><div class="label">আনপেইড</div></div>
         </div>
 
-        <!-- Filter Bar -->
         <div class="filter-bar">
             <label>📅 মাস নির্বাচন করুন</label>
             <select id="monthFilter" onchange="applyFilters()">
@@ -125,10 +125,16 @@
 
         <div class="month-total" id="monthTotalBanner">সব ডেটা</div>
 
-        <!-- Filtered Delete Bar -->
-        <div class="delete-filtered-bar" id="deleteFilteredBar">
-            <span id="filteredCountText">ফিল্টারকৃত পেমেন্ট: 0</span>
-            <button onclick="deleteFilteredPayments()">🗑️ Filtered Delete</button>
+        <!-- Selection & Delete Bar -->
+        <div class="select-bar" id="selectionBar">
+            <label>
+                <input type="checkbox" id="selectAllFiltered" onchange="toggleSelectAllFiltered(this.checked)">
+                Select All (<span id="selectedPaymentCount">0</span>)
+            </label>
+            <div class="btn-group">
+                <button class="btn-del-selected" onclick="deleteSelectedPayments()">🗑️ Delete Selected</button>
+                <button class="btn-del-filtered" onclick="deleteFilteredPayments()">🗑️ Filtered Delete</button>
+            </div>
         </div>
 
         <div class="tabs">
@@ -165,7 +171,7 @@
         let allAttendance = {};
         let allLocations = [];
         let currentFilteredPaymentKeys = [];
-        let currentFilteredLocationKeys = [];
+        let selectedPaymentKeys = new Set();
 
         function doLogin() {
             const email = document.getElementById('loginEmail').value.trim();
@@ -187,6 +193,7 @@
                 document.getElementById('dashboard').style.display = 'none';
                 document.getElementById('loginBox').style.display = 'block';
                 document.getElementById('loginPass').value = '';
+                selectedPaymentKeys.clear();
             });
         }
 
@@ -315,6 +322,8 @@
             if (portVal !== 'ALL') parts.push('Portfolio: ' + portVal);
             banner.innerText = parts.length ? '📅 ' + parts.join(' | ') : '📅 সব ডেটা';
 
+            selectedPaymentKeys.clear();
+
             const filteredPayments = allPayments.filter(r => matchesDate(r.date) && matchesFos(r.userName) && matchesPortfolio(r.company));
             currentFilteredPaymentKeys = filteredPayments.map(r => r._key);
             renderPayments(filteredPayments);
@@ -322,10 +331,7 @@
             renderAttendance(fosVal);
 
             const filteredLocations = allLocations.filter(l => matchesDate(l.time) && matchesFos(l.userName));
-            currentFilteredLocationKeys = filteredLocations.map(l => l._key);
             renderLocations(filteredLocations);
-
-            document.getElementById('filteredCountText').innerText = 'ফিল্টারকৃত পেমেন্ট: ' + filteredPayments.length;
         }
 
         function resetFilters() {
@@ -336,14 +342,46 @@
             applyFilters();
         }
 
+        function togglePaymentCheckbox(key, checked) {
+            if (checked) selectedPaymentKeys.add(key);
+            else selectedPaymentKeys.delete(key);
+            document.getElementById('selectedPaymentCount').innerText = selectedPaymentKeys.size;
+        }
+
+        function toggleSelectAllFiltered(checked) {
+            selectedPaymentKeys.clear();
+            const boxes = document.querySelectorAll('.payment-checkbox');
+            boxes.forEach(box => {
+                box.checked = checked;
+                if (checked) selectedPaymentKeys.add(box.dataset.key);
+            });
+            document.getElementById('selectedPaymentCount').innerText = selectedPaymentKeys.size;
+        }
+
+        function deleteSelectedPayments() {
+            if (!selectedPaymentKeys.size) { alert('আগে কিছু পেমেন্ট সিলেক্ট করুন'); return; }
+            if (!confirm('আপনি কি সিলেক্ট করা ' + selectedPaymentKeys.size + ' টি পেমেন্ট রেকর্ড মুছে ফেলতে চান?')) return;
+
+            selectedPaymentKeys.forEach(key => {
+                db.ref('payments/' + key).remove();
+            });
+            selectedPaymentKeys.clear();
+            document.getElementById('selectAllFiltered').checked = false;
+            document.getElementById('selectedPaymentCount').innerText = '0';
+            alert('✅ সিলেক্ট করা পেমেন্ট রেকর্ড মুছে ফেলা হয়েছে!');
+        }
+
         function deleteFilteredPayments() {
             if (!currentFilteredPaymentKeys.length) { alert('মুছে ফেলার জন্য কোনো পেমেন্ট নেই'); return; }
-            if (!confirm('আপনি কি এই ফিল্টারে থাকা ' + currentFilteredPaymentKeys.length + ' টি পেমেন্ট রেকর্ড মুছে ফেলতে চান?')) return;
+            if (!confirm('আপনি কি এই ফিল্টারে থাকা সব ' + currentFilteredPaymentKeys.length + ' টি পেমেন্ট রেকর্ড মুছে ফেলতে চান?')) return;
 
             currentFilteredPaymentKeys.forEach(key => {
                 db.ref('payments/' + key).remove();
             });
-            alert('✅ ফিল্টার করা পেমেন্ট রেকর্ড মুছে ফেলা হয়েছে!');
+            selectedPaymentKeys.clear();
+            document.getElementById('selectAllFiltered').checked = false;
+            document.getElementById('selectedPaymentCount').innerText = '0';
+            alert('✅ ফিল্টার করা সব পেমেন্ট রেকর্ড মুছে ফেলা হয়েছে!');
         }
 
         function renderPayments(arr) {
@@ -354,6 +392,7 @@
                 document.getElementById('totalPayments').innerText = '0';
                 document.getElementById('totalUnpaid').innerText = '0';
                 document.getElementById('totalCollected').innerText = '₹0';
+                document.getElementById('selectedPaymentCount').innerText = '0';
                 return;
             }
             let unpaidCount = 0, collected = 0;
@@ -361,9 +400,14 @@
                 if (r.status === 'Unpaid') unpaidCount++;
                 else if (r.status === 'Paid') collected += parseFloat(r.amount || 0) || 0;
 
+                const isChecked = selectedPaymentKeys.has(r._key);
+
                 const div = document.createElement('div');
                 div.className = 'card';
                 div.innerHTML = `
+                    <input type="checkbox" class="payment-checkbox" data-key="${r._key}"
+                        ${isChecked ? 'checked' : ''}
+                        onchange="togglePaymentCheckbox('${r._key}', this.checked)">
                     <div class="card-content">
                         <h3>${r.name} <span class="badge ${r.status === 'Paid' ? 'badge-paid' : 'badge-unpaid'}">${r.status}</span></h3>
                         <div class="info">🏢 ${r.company || 'N/A'} | 💵 ₹${r.amount || '0'}</div>
@@ -378,6 +422,7 @@
             document.getElementById('totalPayments').innerText = arr.length;
             document.getElementById('totalUnpaid').innerText = unpaidCount;
             document.getElementById('totalCollected').innerText = '₹' + collected.toLocaleString();
+            document.getElementById('selectedPaymentCount').innerText = selectedPaymentKeys.size;
         }
 
         function deleteSinglePayment(key) {
