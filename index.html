@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>TAHOLE - Manager Dashboard</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <style>
         * { box-sizing: border-box; }
         body { font-family: Arial, sans-serif; margin: 0; padding: 12px; background: #f1f5f9; color: #1e293b; }
@@ -14,7 +15,7 @@
         #loginBox button { width: 100%; padding: 13px; background: #16a34a; color: white; border: none; border-radius: 10px; font-size: 15px; font-weight: bold; cursor: pointer; }
         #loginMsg { text-align: center; color: #dc2626; font-size: 13px; font-weight: bold; margin-top: 8px; min-height: 18px; }
 
-        #dashboard { display: none; max-width: 600px; margin: 0 auto; }
+        #dashboard { display: none; max-width: 700px; margin: 0 auto; }
         .topbar { display: flex; justify-content: space-between; align-items: center; background: #1e293b; color: white; padding: 12px 14px; border-radius: 12px; margin-bottom: 12px; }
         .topbar h1 { margin: 0; font-size: 18px; }
         .topbar button { background: #ef4444; color: white; border: none; padding: 7px 12px; border-radius: 8px; font-size: 12px; font-weight: bold; cursor: pointer; }
@@ -42,8 +43,8 @@
         .btn-del-selected { background: #ea580c; }
         .btn-del-filtered { background: #dc2626; }
 
-        .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
-        .tab-btn { flex: 1; padding: 10px 6px; border: none; border-radius: 8px; background: #cbd5e1; color: #1e293b; font-weight: bold; font-size: 13px; cursor: pointer; }
+        .tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+        .tab-btn { flex: 1; padding: 10px 6px; border: none; border-radius: 8px; background: #cbd5e1; color: #1e293b; font-weight: bold; font-size: 13px; cursor: pointer; min-width: 70px; }
         .tab-btn.active { background: #16a34a; color: white; }
 
         .section { display: none; }
@@ -68,10 +69,17 @@
             margin-bottom: 12px;
         }
         .item-checkbox { width: 20px; height: 20px; margin-right: 8px; margin-top: 2px; }
+
+        /* Map */
+        #mapContainer { width: 100%; height: 420px; border-radius: 12px; margin-bottom: 12px; z-index: 1; }
+        .map-summary { background: white; padding: 10px 14px; border-radius: 10px; margin-bottom: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.06); font-size: 13px; }
+        .map-summary b { color: #16a34a; }
+        .point-list-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; background: #f8fafc; border-radius: 8px; margin-bottom: 6px; font-size: 12px; border-left: 3px solid #2563eb; }
     </style>
 </head>
 <body>
 
+    <!-- Login Box -->
     <div id="loginBox">
         <h2>🔐 Manager Login</h2>
         <input type="email" id="loginEmail" placeholder="manager@tahole.app" value="manager@tahole.app">
@@ -80,6 +88,7 @@
         <p id="loginMsg"></p>
     </div>
 
+    <!-- Dashboard -->
     <div id="dashboard">
         <div class="topbar">
             <h1>📊 Manager Dashboard</h1>
@@ -93,6 +102,7 @@
             <div class="summary-box"><div class="num" id="totalUnpaid">0</div><div class="label">আনপেইড</div></div>
         </div>
 
+        <!-- Filter Bar -->
         <div class="filter-bar">
             <label>📅 মাস নির্বাচন করুন</label>
             <select id="monthFilter" onchange="applyFilters()">
@@ -122,6 +132,7 @@
 
         <div class="month-total" id="monthTotalBanner">সব ডেটা</div>
 
+        <!-- Selection & Delete Bar -->
         <div class="select-bar" id="selectionBar">
             <label>
                 <input type="checkbox" id="selectAllFiltered" onchange="toggleSelectAllFiltered(this.checked)">
@@ -137,16 +148,28 @@
             <button class="tab-btn active" onclick="showTab('payments', this)">💰 পেমেন্ট</button>
             <button class="tab-btn" onclick="showTab('attendance', this)">📋 উপস্থিতি</button>
             <button class="tab-btn" onclick="showTab('locations', this)">📍 লোকেশন</button>
+            <button class="tab-btn" onclick="showTab('map', this)">🗺️ ম্যাপ</button>
         </div>
 
         <div id="payments" class="section active"><div id="paymentsList"></div></div>
         <div id="attendance" class="section"><div id="attendanceList"></div></div>
         <div id="locations" class="section"><div id="locationsList"></div></div>
+
+        <!-- MAP TAB -->
+        <div id="map" class="section">
+            <div class="map-summary" id="mapSummary">ম্যাপের জন্য কোনো চেক-ইন নেই।</div>
+            <div id="mapContainer"></div>
+            <div class="card" style="display:block;">
+                <h3 style="margin-bottom:8px;">📋 চেক-ইন পয়েন্টের তালিকা</h3>
+                <div id="mapPointList"></div>
+            </div>
+        </div>
     </div>
 
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
     <script>
         const firebaseConfig = {
@@ -171,6 +194,8 @@
         let currentFilteredAttendanceKeys = [];
         let selectedKeys = new Set();
         let activeTab = 'payments';
+        let map = null;
+        let mapLayerGroup = null;
 
         function doLogin() {
             const email = document.getElementById('loginEmail').value.trim();
@@ -207,6 +232,23 @@
             document.getElementById(tabId).classList.add('active');
             btn.classList.add('active');
             applyFilters();
+
+            if (tabId === 'map') {
+                setTimeout(() => {
+                    if (!map) initMap();
+                    map.invalidateSize();
+                }, 200);
+            }
+        }
+
+        function initMap() {
+            if (map) return;
+            map = L.map('mapContainer').setView([22.5726, 88.3639], 10); // Kolkata default
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap',
+                maxZoom: 19
+            }).addTo(map);
+            mapLayerGroup = L.layerGroup().addTo(map);
         }
 
         function parseRecordDate(dateStr) {
@@ -340,6 +382,8 @@
             const filteredLocations = allLocations.filter(l => matchesDate(l.time) && matchesFos(l.userName));
             currentFilteredLocationKeys = filteredLocations.map(l => l._key);
             renderLocations(filteredLocations);
+
+            renderMap(filteredLocations, fosVal);
         }
 
         function resetFilters() {
@@ -371,7 +415,7 @@
 
             selectedKeys.forEach(key => {
                 if (activeTab === 'payments') db.ref('payments/' + key).remove();
-                else if (activeTab === 'locations') db.ref('locations/' + key).remove();
+                else if (activeTab === 'locations' || activeTab === 'map') db.ref('locations/' + key).remove();
                 else if (activeTab === 'attendance') {
                     const [uid, dt] = key.split('||');
                     db.ref('attendance/' + uid + '/' + dt).remove();
@@ -386,7 +430,7 @@
         function deleteFilteredItems() {
             let keys = [];
             if (activeTab === 'payments') keys = currentFilteredPaymentKeys;
-            else if (activeTab === 'locations') keys = currentFilteredLocationKeys;
+            else if (activeTab === 'locations' || activeTab === 'map') keys = currentFilteredLocationKeys;
             else if (activeTab === 'attendance') keys = currentFilteredAttendanceKeys;
 
             if (!keys.length) { alert('মুছে ফেলার জন্য কোনো রেকর্ড নেই'); return; }
@@ -394,7 +438,7 @@
 
             keys.forEach(key => {
                 if (activeTab === 'payments') db.ref('payments/' + key).remove();
-                else if (activeTab === 'locations') db.ref('locations/' + key).remove();
+                else if (activeTab === 'locations' || activeTab === 'map') db.ref('locations/' + key).remove();
                 else if (activeTab === 'attendance') {
                     const [uid, dt] = key.split('||');
                     db.ref('attendance/' + uid + '/' + dt).remove();
@@ -433,6 +477,7 @@
                         <div class="info">🏢 ${r.company || 'N/A'} | 💵 ₹${r.amount || '0'}</div>
                         <div class="info">🧑‍💼 ${r.userName || r.user} (${r.user})</div>
                         ${r.reason ? `<div class="info">📝 ${r.reason}</div>` : ''}
+                        ${r.lat ? `<div class="info">📍 <a class="map-link" href="https://www.google.com/maps?q=${r.lat},${r.lon}" target="_blank">${r.lat}, ${r.lon}</a></div>` : ''}
                         <div class="info">🕒 ${r.date}</div>
                     </div>
                     <button class="del-btn" onclick="deleteSinglePayment('${r._key}')">❌</button>
@@ -514,6 +559,7 @@
                         onchange="toggleItemCheckbox('${l._key}', this.checked)">
                     <div class="card-content">
                         <h3>📍 ${l.userName || l.user} (${l.user})</h3>
+                        ${l.custName ? `<div class="info">👤 Customer: ${l.custName} (${l.account || ''})</div>` : ''}
                         <div class="info">${l.lat}, ${l.lon}</div>
                         <div class="info">🕒 ${l.time}</div>
                         <a class="map-link" href="https://www.google.com/maps?q=${l.lat},${l.lon}" target="_blank">🗺️ Google Maps-এ দেখুন</a>
@@ -527,6 +573,101 @@
         function deleteSingleLocation(key) {
             if (!confirm('এই লোকেশন রেকর্ডটি মুছে ফেলবেন?')) return;
             db.ref('locations/' + key).remove();
+        }
+
+        // ==== MAP RENDER ====
+        function renderMap(locations, fosFilter) {
+            if (!mapLayerGroup) return;
+            mapLayerGroup.clearLayers();
+
+            // Filter by FOS if applicable
+            const pts = locations.filter(l => {
+                if (fosFilter !== 'ALL' && (l.userName || '') !== fosFilter) return false;
+                return l.lat && l.lon;
+            });
+
+            // Sort by time (ascending) for route
+            pts.sort((a, b) => {
+                const da = parseRecordDate(a.time);
+                const db_ = parseRecordDate(b.time);
+                if (!da || !db_) return 0;
+                return da.key.localeCompare(db_.key);
+            });
+
+            const summaryEl = document.getElementById('mapSummary');
+            const listEl = document.getElementById('mapPointList');
+            listEl.innerHTML = '';
+
+            if (!pts.length) {
+                summaryEl.innerText = 'এই ফিল্টারে কোনো চেক-ইন লোকেশন নেই।';
+                return;
+            }
+
+            let totalDistance = 0;
+            const coords = [];
+
+            pts.forEach((l, idx) => {
+                const lat = parseFloat(l.lat);
+                const lon = parseFloat(l.lon);
+                if (isNaN(lat) || isNaN(lon)) return;
+                coords.push([lat, lon]);
+
+                // Marker
+                const color = idx === 0 ? 'green' : (idx === pts.length - 1 ? 'red' : 'blue');
+                const marker = L.circleMarker([lat, lon], {
+                    radius: 8, color: '#fff', weight: 2,
+                    fillColor: color === 'green' ? '#16a34a' : (color === 'red' ? '#dc2626' : '#2563eb'),
+                    fillOpacity: 1
+                }).addTo(mapLayerGroup);
+
+                const popup = `
+                    <b>${idx + 1}. ${l.userName || l.user} (${l.user})</b><br>
+                    ${l.custName ? '👤 ' + l.custName + (l.account ? ' (' + l.account + ')' : '') + '<br>' : ''}
+                    🕒 ${l.time || '-'}<br>
+                    📍 ${lat}, ${lon}<br>
+                    <a href="https://www.google.com/maps?q=${lat},${lon}" target="_blank">Google Maps-এ দেখুন</a>
+                `;
+                marker.bindPopup(popup);
+
+                // Distance
+                if (idx > 0) {
+                    const prev = coords[idx - 1];
+                    totalDistance += haversine(prev[0], prev[1], lat, lon);
+                }
+
+                // List item
+                const item = document.createElement('div');
+                item.className = 'point-list-item';
+                item.innerHTML = `
+                    <div><b>${idx + 1}.</b> ${l.custName ? l.custName : l.userName || l.user} <span class="info">${l.time || ''}</span></div>
+                    <a class="map-link" href="https://www.google.com/maps?q=${lat},${lon}" target="_blank">Maps</a>
+                `;
+                item.onclick = () => marker.openPopup();
+                listEl.appendChild(item);
+            });
+
+            // Route line
+            if (coords.length > 1) {
+                L.polyline(coords, { color: '#2563eb', weight: 4, opacity: 0.7, dashArray: '8, 6' }).addTo(mapLayerGroup);
+            }
+
+            // Fit bounds
+            if (coords.length) {
+                map.fitBounds(coords, { padding: [30, 30] });
+            }
+
+            summaryEl.innerHTML = `📍 মোট চেক-ইন: <b>${coords.length}</b> | 📏 আনুমানিক দূরত্ব: <b>${totalDistance.toFixed(2)} km</b>`;
+        }
+
+        function haversine(lat1, lon1, lat2, lon2) {
+            const R = 6371;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                      Math.sin(dLon/2) * Math.sin(dLon/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            return R * c;
         }
 
         auth.onAuthStateChanged((user) => {
