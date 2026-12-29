@@ -190,6 +190,7 @@
         let allAttendance = {};
         let allLocations = [];
         let allFollowups = [];
+        let allPtpLatest = {};
         let currentFilteredPaymentKeys = [];
         let currentFilteredLocationKeys = [];
         let currentFilteredAttendanceKeys = [];
@@ -309,6 +310,11 @@
                     });
                 });
                 buildFilterOptions();
+                applyFilters();
+            });
+
+            db.ref('ptp_latest').on('value', (snapshot) => {
+                allPtpLatest = snapshot.val() || {};
                 applyFilters();
             });
         }
@@ -675,7 +681,7 @@
             return R * c;
         }
 
-        // ==== FEEDBACK RENDER ====
+        // ==== FEEDBACK RENDER WITH PTP STATUS ====
         function renderFeedback(arr) {
             const box = document.getElementById('feedbackList');
             if (!box) return;
@@ -685,11 +691,24 @@
                 return;
             }
             arr.slice().reverse().forEach(f => {
+                const accKey = (f.account || '').toString().replace(/[.#$/\[\]]/g, '_').trim();
+                const userPtp = allPtpLatest[f.user] || {};
+                const ptpInfo = userPtp[accKey];
+
+                let ptpStatusBadge = '';
+                if (ptpInfo && ptpInfo.ptpDate) {
+                    const today = new Date().toISOString().slice(0, 10);
+                    const isPast = ptpInfo.ptpDate < today;
+                    ptpStatusBadge = `<span class="badge" style="background:${isPast ? '#fee2e2' : '#dcfce7'}; color:${isPast ? '#991b1b' : '#166534'};">
+                        ${isPast ? '⚠️ PTP মিস' : '✅ PTP পেন্ডিং'}
+                    </span>`;
+                }
+
                 const div = document.createElement('div');
                 div.className = 'card';
                 div.innerHTML = `
                     <div class="card-content">
-                        <h3>${f.account || 'N/A'} ${f.custName ? '(' + f.custName + ')' : ''}</h3>
+                        <h3>${f.account || 'N/A'} ${f.custName ? '(' + f.custName + ')' : ''} ${ptpStatusBadge}</h3>
                         <div class="info">🧑‍💼 ${f.userName || f.user} (${f.user})</div>
                         <div class="info">🏢 ${f.portfolio || 'N/A'}</div>
                         <div class="info">📌 <b>${f.feedbackType || '-'}</b></div>
