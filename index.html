@@ -70,21 +70,10 @@
         }
         .item-checkbox { width: 20px; height: 20px; margin-right: 8px; margin-top: 2px; }
 
-        /* Map */
         #mapContainer { width: 100%; height: 420px; border-radius: 12px; margin-bottom: 12px; z-index: 1; }
         .map-summary { background: white; padding: 10px 14px; border-radius: 10px; margin-bottom: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.06); font-size: 13px; }
         .map-summary b { color: #16a34a; }
         .point-list-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; background: #f8fafc; border-radius: 8px; margin-bottom: 6px; font-size: 12px; border-left: 3px solid #2563eb; }
-
-        /* Report */
-        .report-card { background: white; padding: 14px; border-radius: 12px; margin-bottom: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.06); }
-        .report-card h3 { margin: 0 0 8px; font-size: 15px; display: flex; justify-content: space-between; }
-        .report-card .sub { font-size: 12px; color: #64748b; margin-bottom: 6px; }
-        .date-chip { display: inline-block; padding: 3px 8px; border-radius: 8px; font-size: 11px; margin: 2px; font-weight: bold; }
-        .date-visit { background: #dcfce7; color: #166534; }
-        .date-miss { background: #fee2e2; color: #991b1b; }
-        .report-total { background: #16a34a; color: white; font-size: 13px; font-weight: bold; padding: 4px 10px; border-radius: 12px; }
-        .export-btn { background: #2563eb; color: white; border: none; padding: 10px 14px; border-radius: 10px; font-size: 13px; font-weight: bold; cursor: pointer; width: 100%; margin-bottom: 12px; }
     </style>
 </head>
 <body>
@@ -155,7 +144,7 @@
             <button class="tab-btn" onclick="showTab('attendance', this)">📋 উপস্থিতি</button>
             <button class="tab-btn" onclick="showTab('locations', this)">📍 লোকেশন</button>
             <button class="tab-btn" onclick="showTab('map', this)">🗺️ ম্যাপ</button>
-            <button class="tab-btn" onclick="showTab('report', this)">📊 রিপোর্ট</button>
+            <button class="tab-btn" onclick="showTab('feedback', this)">📝 ফিডব্যাক</button>
         </div>
 
         <div id="payments" class="section active"><div id="paymentsList"></div></div>
@@ -171,10 +160,9 @@
             </div>
         </div>
 
-        <!-- REPORT TAB -->
-        <div id="report" class="section">
-            <button class="export-btn" onclick="exportReportCSV()">📥 CSV ডাউনলোড</button>
-            <div id="reportList"></div>
+        <!-- FEEDBACK TAB -->
+        <div id="feedback" class="section">
+            <div id="feedbackList"></div>
         </div>
     </div>
 
@@ -201,6 +189,7 @@
         let allPayments = [];
         let allAttendance = {};
         let allLocations = [];
+        let allFollowups = [];
         let currentFilteredPaymentKeys = [];
         let currentFilteredLocationKeys = [];
         let currentFilteredAttendanceKeys = [];
@@ -208,7 +197,6 @@
         let activeTab = 'payments';
         let map = null;
         let mapLayerGroup = null;
-        let currentReportData = [];
 
         function doLogin() {
             const email = document.getElementById('loginEmail').value.trim();
@@ -310,6 +298,19 @@
                 buildFilterOptions();
                 applyFilters();
             });
+
+            db.ref('followups').on('value', (snapshot) => {
+                const val = snapshot.val() || {};
+                allFollowups = [];
+                Object.keys(val).forEach(uid => {
+                    const items = val[uid] || {};
+                    Object.keys(items).forEach(k => {
+                        allFollowups.push({ ...items[k], _uid: uid, _key: k });
+                    });
+                });
+                buildFilterOptions();
+                applyFilters();
+            });
         }
 
         function buildFilterOptions() {
@@ -318,6 +319,7 @@
             const months = new Set();
             allPayments.forEach(r => { const d = parseRecordDate(r.date); if (d) months.add(monthKey(d)); });
             allLocations.forEach(l => { const d = parseRecordDate(l.time); if (d) months.add(monthKey(d)); });
+            allFollowups.forEach(f => { const d = parseRecordDate(f.date); if (d) months.add(monthKey(d)); });
             const now = new Date();
             months.add(now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0'));
             const sortedM = Array.from(months).sort().reverse();
@@ -334,6 +336,7 @@
             const fosSet = new Set();
             allPayments.forEach(r => { if (r.userName) fosSet.add(r.userName); });
             allLocations.forEach(l => { if (l.userName) fosSet.add(l.userName); });
+            allFollowups.forEach(f => { if (f.userName) fosSet.add(f.userName); });
             const sortedF = Array.from(fosSet).sort();
             selF.innerHTML = '<option value="ALL">সব FOS</option>';
             sortedF.forEach(name => {
@@ -347,6 +350,7 @@
             const curP = selP.value;
             const portSet = new Set();
             allPayments.forEach(r => { if (r.company) portSet.add(r.company); });
+            allFollowups.forEach(f => { if (f.portfolio) portSet.add(f.portfolio); });
             const sortedP = Array.from(portSet).sort();
             selP.innerHTML = '<option value="ALL">সব Portfolio</option>';
             sortedP.forEach(p => {
@@ -396,7 +400,9 @@
             renderLocations(filteredLocations);
 
             renderMap(filteredLocations, fosVal);
-            renderReport(monthVal, fosVal);
+
+            const filteredFollowups = allFollowups.filter(f => matchesDate(f.date) && matchesFos(f.userName) && matchesPortfolio(f.portfolio));
+            renderFeedback(filteredFollowups);
         }
 
         function resetFilters() {
@@ -669,90 +675,33 @@
             return R * c;
         }
 
-        // ==== REPORT: Monthly visit per FOS ====
-        function renderReport(monthVal, fosFilter) {
-            const box = document.getElementById('reportList');
+        // ==== FEEDBACK RENDER ====
+        function renderFeedback(arr) {
+            const box = document.getElementById('feedbackList');
+            if (!box) return;
             box.innerHTML = '';
-            if (!monthVal || monthVal === 'ALL') {
-                box.innerHTML = '<div class="empty">মাসিক রিপোর্ট দেখতে উপরে মাস নির্বাচন করুন।</div>';
-                currentReportData = [];
+            if (!arr.length) {
+                box.innerHTML = '<div class="empty">এই ফিল্টারে কোনো ফিডব্যাক নেই।</div>';
                 return;
             }
-
-            // Determine all dates in the month
-            const [yearStr, monthStr] = monthVal.split('-');
-            const year = parseInt(yearStr, 10);
-            const month = parseInt(monthStr, 10);
-            const daysInMonth = new Date(year, month, 0).getDate();
-            const allDates = [];
-            for (let d = 1; d <= daysInMonth; d++) {
-                allDates.push(year + '-' + String(month).padStart(2,'0') + '-' + String(d).padStart(2,'0'));
-            }
-
-            // Group locations by user & date
-            const userDates = {}; // userId -> Set(dateKeys)
-            const userIds = new Set();
-            allLocations.forEach(l => {
-                const d = parseRecordDate(l.time);
-                if (!d) return;
-                if (monthKey(d) !== monthVal) return;
-                const uid = l.user || 'unknown';
-                if (fosFilter !== 'ALL' && (l.userName || '') !== fosFilter) return;
-                userIds.add(uid);
-                if (!userDates[uid]) userDates[uid] = new Set();
-                userDates[uid].add(d.key);
-            });
-
-            if (!userIds.size) {
-                box.innerHTML = '<div class="empty">এই মাসে কোনো চেক-ইন রেকর্ড নেই।</div>';
-                currentReportData = [];
-                return;
-            }
-
-            currentReportData = [];
-
-            Array.from(userIds).sort().forEach(uid => {
-                const visited = userDates[uid] || new Set();
-                const visitCount = visited.size;
-                const missedDates = allDates.filter(d => !visited.has(d));
-                const sampleLoc = allLocations.find(l => l.user === uid);
-
-                const card = document.createElement('div');
-                card.className = 'report-card';
-                card.innerHTML = `
-                    <h3>
-                        <span>👤 ${sampleLoc?.userName || uid} (${uid})</span>
-                        <span class="report-total">${visitCount} দিন</span>
-                    </h3>
-                    <div class="sub">মাস: ${monthLabel(monthVal)} | মোট চেক-ইন দিন: ${visitCount}</div>
-                    <div style="margin-bottom:6px;"><b>✅ ভিজিট করেছে:</b></div>
-                    <div>${Array.from(visited).sort().map(d => `<span class="date-chip date-visit">${d.split('-')[2]}/${d.split('-')[1]}</span>`).join('') || '<span class="info">কোনো দিন ভিজিট করেনি</span>'}</div>
-                    <div style="margin-top:8px; margin-bottom:6px;"><b>❌ ভিজিট করেনি:</b></div>
-                    <div>${missedDates.map(d => `<span class="date-chip date-miss">${d.split('-')[2]}/${d.split('-')[1]}</span>`).join('') || '<span class="info">সব দিন ভিজিট করেছে</span>'}</div>
+            arr.slice().reverse().forEach(f => {
+                const div = document.createElement('div');
+                div.className = 'card';
+                div.innerHTML = `
+                    <div class="card-content">
+                        <h3>${f.account || 'N/A'} ${f.custName ? '(' + f.custName + ')' : ''}</h3>
+                        <div class="info">🧑‍💼 ${f.userName || f.user} (${f.user})</div>
+                        <div class="info">🏢 ${f.portfolio || 'N/A'}</div>
+                        <div class="info">📌 <b>${f.feedbackType || '-'}</b></div>
+                        ${f.ptpDate ? `<div class="info">📅 PTP Date: ${f.ptpDate}</div>` : ''}
+                        ${f.paymentType ? `<div class="info">💵 Payment Type: ${f.paymentType}</div>` : ''}
+                        ${f.expectedAmount ? `<div class="info">💰 Expected: ₹${f.expectedAmount}</div>` : ''}
+                        ${f.remarks ? `<div class="info">📝 ${f.remarks}</div>` : ''}
+                        <div class="info">🕒 ${f.date}</div>
+                    </div>
                 `;
-                box.appendChild(card);
-
-                currentReportData.push({
-                    userId: uid,
-                    userName: sampleLoc?.userName || uid,
-                    visitCount,
-                    visitDates: Array.from(visited).sort().join(', '),
-                    missedDates: missedDates.join(', ')
-                });
+                box.appendChild(div);
             });
-        }
-
-        function exportReportCSV() {
-            if (!currentReportData.length) { alert('প্রথমে একটি মাস নির্বাচন করে রিপোর্ট দেখুন'); return; }
-            let csv = 'FOS ID,FOS Name,Visit Days,Visit Dates,Missed Dates\n';
-            currentReportData.forEach(r => {
-                csv += `"${r.userId}","${r.userName}",${r.visitCount},"${r.visitDates}","${r.missedDates}"\n`;
-            });
-            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-            const link = document.createElement('a');
-            link.href = URL.createObjectURL(blob);
-            link.download = 'TAHOLE-report-' + document.getElementById('monthFilter').value + '.csv';
-            link.click();
         }
 
         auth.onAuthStateChanged((user) => {
